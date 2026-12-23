@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Market Weather Map</title>
+<meta name="claude:search" content="An interactive flow map of a trader's market-condition watchlist, grouped into six sections: the price of money and the Fed, growth, inflation and safe havens, credit stress, the dollar, and risk appetite. Animated pipes carry the flow from the cost of money into the market's mood; tap a node to light its connections and read it. A separate Practice toggle drills placement, tracing the flow, and reading scenarios. Deep green with lime and coral, on brand with the Market plumbing tool." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#042e28; --panel:#0b473d; --panel2:#0f5247; --ink:#eaf3f0;
+    --soft:#a9cbc3; --mut:#7fa69d; --rule:#ffffff26;
+    --lime:#d9f2a6; --coral:#ff8a76;
+    --disp:'Inter Tight',Inter,system-ui,sans-serif;
+    --mono:'IBM Plex Mono',ui-monospace,monospace;
+    color-scheme:dark;
+  }
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  *{box-sizing:border-box;min-width:0}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+  .wrap{max-width:1080px;margin:0 auto;padding:26px 16px 56px}
+
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
+  h1{font-family:var(--disp);font-weight:700;font-size:clamp(28px,5vw,42px);margin:.16em 0 .12em;line-height:1.05}
+  .sub{color:var(--soft);max-width:62ch;font-size:15px;margin:0}
+  .legend{display:flex;flex-wrap:wrap;gap:7px 16px;margin-top:14px;font-size:12.5px;color:var(--soft)}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .sw{width:16px;height:4px;border-radius:2px;display:inline-block}
+  .sw.lime{background:var(--lime)}.sw.coral{background:var(--coral)}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+  .modebar{display:inline-flex;gap:3px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:3px;margin-top:16px}
+  .seg{font:600 13px Inter,sans-serif;color:var(--soft);background:none;border:0;border-radius:7px;padding:7px 16px;cursor:pointer}
+  .seg[aria-pressed=true]{background:var(--lime);color:#083c34}
+  .seg:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+  #map{margin-top:14px}
+  #map svg{display:block;width:100%;height:auto}
+  #map text{font-family:Inter,sans-serif;text-anchor:middle}
+  .nd{cursor:pointer;outline:none}
+  .nd:focus-visible rect{stroke:#fff;stroke-width:3}
+  .fl{stroke-linecap:round;animation:flow 1.05s linear infinite}
+  @keyframes flow{to{stroke-dashoffset:-28}}
+  .mapkey{font-family:var(--mono);font-size:11px;color:var(--mut);margin:8px 2px 0;letter-spacing:.02em}
+
+  .detail{margin-top:22px;background:var(--panel);border:1px solid var(--rule);border-left:3px solid var(--c,var(--lime));border-radius:14px;padding:19px 21px}
+  .dhead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .dnum{font-family:var(--mono);font-size:12px;color:var(--lime)}
+  .detail h2{font-family:var(--disp);font-weight:700;font-size:21px;margin:0}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+  .chip{font-family:var(--mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;border:1px solid var(--rule);border-radius:999px;padding:3px 9px;color:var(--soft)}
+  .dq{color:var(--soft);font-size:14.5px;margin:5px 0 15px}
+  .block{margin:13px 0}
+  .block .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--mut);margin-bottom:5px}
+  .block p{margin:0;font-size:14.5px}
+  .moves{display:grid;grid-template-columns:1fr;gap:8px}
+  @media(min-width:560px){.moves{grid-template-columns:1fr 1fr}}
+  .move{display:flex;gap:9px;align-items:flex-start;background:var(--panel2);border:1px solid var(--rule);border-radius:9px;padding:9px 11px;font-size:13.5px}
+  .move .ar{font-weight:700;font-size:15px;flex:none;line-height:1.25}
+  .move.up .ar{color:var(--lime)}.move.down .ar{color:var(--coral)}
+  .tickers{display:flex;flex-wrap:wrap;gap:6px}
+  .tk{font-family:var(--mono);font-size:12px;background:var(--panel2);border:1px solid var(--rule);border-radius:7px;padding:4px 8px}
+  .tk .nt{color:var(--mut);font-size:10.5px;margin-left:5px}
+  .tk.add{border-style:dashed;border-color:var(--lime);color:var(--soft);background:transparent}
+  .tk.add::before{content:"+ ";color:var(--lime)}
+  .connect{font-size:14px;background:var(--panel2);border-left:2px solid var(--c,var(--lime));border-radius:0 8px 8px 0;padding:10px 13px}
+
+  /* Practice — a separate mode; Reference above is untouched */
+  .practice{margin-top:22px;background:var(--panel);border:1px solid var(--rule);border-left:3px solid var(--lime);border-radius:14px;padding:18px 20px}
+  .pbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:13px}
+  .pchip{font:600 12px Inter,sans-serif;color:var(--soft);background:var(--panel2);border:1px solid var(--rule);border-radius:999px;padding:5px 12px;cursor:pointer}
+  .pchip[aria-pressed=true]{background:#136253;color:#fff;border-color:var(--lime)}
+  .pchip:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .pscore{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--soft)}
+  .preset{margin-left:8px;font-size:13px;line-height:1;color:var(--soft);background:var(--panel2);border:1px solid var(--rule);border-radius:7px;padding:5px 9px;cursor:pointer}
+  .preset:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .pprompt{font-size:16px;margin:4px 0 12px;line-height:1.45}
+  .popts{display:grid;gap:8px;margin:10px 0}
+  .popt{text-align:left;font:600 14px Inter,sans-serif;color:var(--ink);background:var(--panel2);border:1px solid var(--rule);border-radius:9px;padding:11px 13px;cursor:pointer}
+  .popt:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .popt.correct{border-color:var(--lime);background:#15503f}
+  .popt.wrong{border-color:var(--coral);background:#4a241d}
+  .popt[disabled]{cursor:default;opacity:.92}
+  .phint{font-size:13px;color:var(--mut);font-style:italic}
+  .pfb{margin-top:12px;font-size:14px;background:var(--panel2);border-radius:9px;padding:11px 13px;border-left:2px solid var(--lime)}
+  .pfb.no{border-left-color:var(--coral)}
+  .pfb b{color:#fff}
+  .pnext{margin-top:12px;font:700 14px Inter,sans-serif;color:#083c34;background:var(--lime);border:0;border-radius:9px;padding:10px 18px;cursor:pointer}
+  .pnext:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+  .reading{margin-top:24px;background:#0a3f37;border:1px solid var(--rule);border-radius:14px;padding:19px 21px}
+  .reading .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--lime);margin-bottom:8px}
+  .reading p{margin:0 0 10px;font-size:14.5px;color:#dcebe6}
+  .reading p:last-child{margin-bottom:0}
+  .reading b{color:#fff;font-weight:600}
+  footer{margin-top:24px;text-align:center;font-size:11px;color:var(--mut);font-family:var(--mono);letter-spacing:.04em}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#042e28">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Weather Map">
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Read the whole, not the chart</div>
+  <h1>Market Weather Map</h1>
+  <p class="sub">Your watchlist as one connected system. The cost of money flows down through credit and the dollar into the market's mood. Tap any node to light its connections and open it.</p>
+  <div class="legend">
+    <span><span class="sw lime"></span> pressure flows outward</span>
+    <span><span class="sw coral"></span> feedback to the Fed</span>
+    <span><span class="dot" style="background:var(--lime)"></span> Fast · mood</span>
+    <span><span class="dot" style="background:var(--soft)"></span> Slow · regime</span>
+  </div>
+
+  <div class="modebar" id="modebar" role="tablist" aria-label="Mode">
+    <button class="seg" id="segRef" role="tab" aria-pressed="true">Reference</button>
+    <button class="seg" id="segPr" role="tab" aria-pressed="false">Practice</button>
+  </div>
+
+  <div id="map"></div>
+  <div class="mapkey" id="mapkey">Thicker pipe = stronger link &middot; a pulse travels the way the pressure moves &middot; tap a node to focus it.</div>
+
+  <section class="detail" id="detail" aria-live="polite"></section>
+  <section class="practice" id="practice" aria-live="polite" hidden></section>
+
+  <section class="reading">
+    <div class="k">How to read the whole board</div>
+    <p>The <b>price of money</b> at the top is the source. It flows down through <b>credit</b> and the <b>dollar</b>, and together with <b>growth</b> and <b>inflation</b> it sets <b>risk appetite</b> — the mood at the bottom. Mood is the <b>result</b>, not the cause. (The coral pipes are the loop back: growth and inflation feed the Fed's next move.)</p>
+    <p>The highest-value move is watching whether the mood <b>agrees</b> with the plumbing. Lined up — the regime is real, lean with it. When the mood runs <b>ahead</b> — stocks at highs while credit quietly widens — that <b>divergence</b> is the tell that a repricing is coming.</p>
+    <p>Your technicals time the entry. The weather tells you whether the wind is at your back.</p>
+  </section>
+
+  <footer>context, not timing &middot; on brand with Market plumbing</footer>
+</div>
+
+<script type="module">
+const $=i=>document.getElementById(i);
+const NODES={
+  money:{num:'4',short:'Money',role:'the source',title:'Price of Money & the Fed',speed:'slow',
+    q:"What does money cost, and where's the Fed headed?",
+    is:"The engine room — the Fed's path and the yields that set the cost of borrowing everywhere.",
+    does:"The gravity every other asset is pulled by. Cheap money inflates everything; expensive money reprices it all down.",
+    up:["Yields / real rate rising","tightening — a headwind for risk"],
+    down:["Yields / real rate falling","loosening — a tailwind for risk"],
+    watch:[['ZQ','Fed path'],['10Y','benchmark'],['30Y / ZB','long-run + fiscal'],['DFII10','real yield']],
+    adds:[['2Y / T10Y2Y','the curve'],['T10YIE','breakeven']],
+    connect:"Upstream of everything. Flows down into credit, the dollar, and ultimately the mood. If you could watch one, it'd be this."},
+  growth:{num:'2',short:'Growth',role:'real economy',title:'Growth Pulse',speed:'slow',
+    q:"How's the real economy actually doing?",
+    is:"Industrially-sensitive assets whose demand rises and falls with real activity.",
+    does:"Reads the physical economy — building, manufacturing, global demand. Hard to fake.",
+    up:["Copper rising","growth is expanding"],
+    down:["Copper rolling over","growth is cooling"],
+    watch:[['Copper','Dr. Copper'],['Silver','industrial + monetary'],['RTY','domestic cyclical']],
+    adds:[['CL','crude — demand + inflation']],
+    connect:"An input: feeds inflation and loops back to the Fed, and feeds risk appetite below."},
+  infl:{num:'3',short:'Inflation',role:'value + fear',title:'Inflation & Safe Haven',speed:'mixed',
+    q:"Is money being debased — or are people hiding?",
+    is:"The store-of-value metals and inflation expectations.",
+    does:"Gold reads two things at once — the real cost of money, and fear. Check it against the real yield.",
+    up:["Gold up while real yields fall","debasement / cheap-money (gold spiking alone = fear)"],
+    down:["Gold falling","real yields rising, or fear fading"],
+    watch:[['Gold','real-rate mirror + hedge'],['Silver','half metal, half gold']],
+    adds:[['T10YIE','expected inflation']],
+    connect:"Mirrors the real yield in section 4, loops back to the Fed, and moves with safe-haven FX."},
+  credit:{num:'5',short:'Credit',role:'the tripwire',title:'Credit Stress',speed:'slow',
+    q:"Are the credit pipes calm or cracking?",
+    is:"The price of risk in the lending market — how willing lenders are to fund risky borrowers.",
+    does:"The early-warning smoke detector. Credit gets scared before stocks do, so it moves first.",
+    up:["Spreads widening (HYG falling)","lenders backing away — a risk-off warning"],
+    down:["Spreads tight (HYG firm)","credit flowing — confidence, risk-on fuel"],
+    watch:[['HYG','price — down = fear'],['BAMLH0A0HYM2','HY spread — up = fear']],
+    adds:[['LQD','investment-grade']],
+    connect:"Sits between the price of money and the mood — the transmission belt. Your Force-2 tripwire."},
+  dollar:{num:'6',short:'Dollar',role:'the tide',title:'The Dollar & Global Flows',speed:'mixed',
+    q:"Which way is global money flowing?",
+    is:"The world's reserve currency and the crosses around it.",
+    does:"The master tide of global liquidity. Strong dollar pulls money toward safety; weak dollar spills it into risk.",
+    up:["Dollar up","global tightening, risk-off — headwind for commodities"],
+    down:["Dollar down","loosening — a risk-on tailwind"],
+    watch:[['DXY','the tide'],['AUD / NZD / CAD','risk-on FX'],['JPY / CHF','safe havens'],['GBP','major cross']],
+    adds:[],
+    connect:"An output of the Fed's rates and an input to the whole world. AUD/JPY alone is a clean risk read."},
+  risk:{num:'1',short:'Risk',role:'the mood',title:'Risk Appetite',speed:'fast',
+    q:"Is money feeling brave or scared right now?",
+    is:"The risk assets themselves and the fear gauge — the market's raw emotional readout.",
+    does:"The fastest, loudest section. Tells you how the market feels — not necessarily what's true.",
+    up:["Indexes up, VIX low, Bitcoin firm","brave — risk-on"],
+    down:["Indexes down, VIX spiking","scared — risk-off"],
+    watch:[['ES / NQ / RTY / YM','the indexes'],['VIX','equity fear'],['BTC','speculative juice']],
+    adds:[['MOVE','bond-market fear']],
+    connect:"Downstream — the result of everything above. When it runs ahead of money & credit, that divergence is the warning."},
+};
+const EDGES=[
+  ['money','growth',.72,'fwd'],['money','infl',.5,'fwd'],['money','credit',.9,'fwd'],['money','dollar',.68,'fwd'],
+  ['growth','infl',.45,'fwd'],['growth','risk',.7,'fwd'],['infl','risk',.5,'fwd'],['credit','risk',.9,'fwd'],['dollar','risk',.5,'fwd'],
+  ['growth','money',.55,'fb'],['infl','money',.7,'fb'],
+];
+const MID=['growth','infl','credit','dollar'];
+
+let mode='ref';
+let selected='money';
+const P={type:'place',q:null,answered:false,pick:null,right:0,total:0};
+
+/* ---------- map geometry (unchanged behaviour in Reference mode) ---------- */
+function layout(){
+  const W=Math.max(320,$("map").clientWidth||900);
+  const narrow=W<560, g=narrow?8:18, boxW=(W-g*3)/4, boxH=narrow?60:74, vgap=narrow?82:104;
+  const y0=6,y1=y0+boxH+vgap,y2=y1+boxH+vgap,H=y2+boxH+10,pos={};
+  MID.forEach((k,i)=>pos[k]={x:i*(boxW+g),y:y1});
+  pos.money={x:(W-boxW)/2,y:y0}; pos.risk={x:(W-boxW)/2,y:y2};
+  return {W,H,boxW,boxH,pos,narrow};
+}
+function sides(a,b){ if(a.y<b.y)return['b','t']; if(a.y>b.y)return['t','b']; return a.x<b.x?['r','l']:['l','r']; }
+function endpoint(node,side,frac,boxW,boxH){ frac=frac||.5;
+  if(side==='t')return{x:node.x+boxW*frac,y:node.y};
+  if(side==='b')return{x:node.x+boxW*frac,y:node.y+boxH};
+  if(side==='l')return{x:node.x,y:node.y+boxH*frac};
+  return{x:node.x+boxW,y:node.y+boxH*frac}; }
+function curve(s,sa,t,tb){
+  if(sa==='b'&&tb==='t'){const m=(t.y-s.y)*.5;return`M${s.x} ${s.y}C${s.x} ${s.y+m} ${t.x} ${t.y-m} ${t.x} ${t.y}`;}
+  if(sa==='t'&&tb==='b'){const m=(s.y-t.y)*.5;return`M${s.x} ${s.y}C${s.x} ${s.y-m} ${t.x} ${t.y+m} ${t.x} ${t.y}`;}
+  const m=(t.x-s.x)*.5;return`M${s.x} ${s.y}C${s.x+m} ${s.y} ${t.x-m} ${t.y} ${t.x} ${t.y}`; }
+function arrow(t,side,col){
+  if(side==='t')return`<path d="M${t.x} ${t.y} l-5 -8 h10 z" fill="${col}"/>`;
+  if(side==='b')return`<path d="M${t.x} ${t.y} l-5 8 h10 z" fill="${col}"/>`;
+  if(side==='l')return`<path d="M${t.x} ${t.y} l-8 -5 v10 z" fill="${col}"/>`;
+  return`<path d="M${t.x} ${t.y} l8 -5 v10 z" fill="${col}"/>`; }
+
+function nodeRing(k){
+  if(mode==='ref') return selected===k?'sel':null;
+  if(P.answered&&P.q&&P.q.kind!=='choice'){
+    if(P.q.correct.includes(k))return 'ok';
+    if(P.pick===k)return 'bad';
+  }
+  return null;
+}
+function edgeTied(e){
+  if(mode==='ref') return e[0]===selected||e[1]===selected;
+  return P.answered&&P.q&&P.q.src&&e[0]===P.q.src&&P.q.correct.includes(e[1]);
+}
+function buildMap(){
+  const {W,H,boxW,boxH,pos,narrow}=layout();
+  const req={},geo=[];
+  EDGES.forEach((e,idx)=>{const a=pos[e[0]],b=pos[e[1]],[sa,sb]=sides(a,b),o={e,idx,a,b,sa,sb};geo.push(o);
+    (req[e[0]+sa]??=[]).push({o,at:'s',key:b.x*2+b.y});(req[e[1]+sb]??=[]).push({o,at:'t',key:a.x*2+a.y});});
+  for(const k in req){req[k].sort((m,n)=>m.key-n.key).forEach((it,i)=>{it.o[it.at+'frac']=(i+1)/(req[k].length+1);});}
+  let out='';
+  geo.sort((m,n)=>m.e[2]-n.e[2]);
+  for(const o of geo){
+    const s=endpoint(pos[o.e[0]],o.sa,o.sfrac,boxW,boxH),t=endpoint(pos[o.e[1]],o.sb,o.tfrac,boxW,boxH);
+    const col=o.e[3]==='fb'?'#ff8a76':'#d9f2a6',sw=2+o.e[2]*6.5,tied=edgeTied(o.e);
+    const op=tied?1:(mode==='practice'?.5:.34),d=curve(s,o.sa,t,o.sb);
+    out+=`<g opacity="${op}"><path d="${d}" fill="none" stroke="${col}" stroke-opacity=".42" stroke-width="${sw}"/><path class="fl" d="${d}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-dasharray="0.1 13"/>${arrow(t,o.sb,col)}</g>`;
+  }
+  for(const k of ['money',...MID,'risk']){
+    const p=pos[k],n=NODES[k],cx=p.x+boxW/2,ring=nodeRing(k);
+    let fill='#0b473d',bord='#ffffff2e',bw=1.3;
+    if(ring==='sel'){fill='#136253';bord='#d9f2a6';bw=3;}
+    else if(ring==='ok'){fill='#15503f';bord='#d9f2a6';bw=3.5;}
+    else if(ring==='bad'){fill='#4a241d';bord='#ff8a76';bw=3.5;}
+    const dotc=n.speed==='fast'?'#d9f2a6':(n.speed==='slow'?'#a9cbc3':'#9ec9bf');
+    out+=`<g class="nd" data-k="${k}" tabindex="0" role="button" aria-label="${n.title} — ${n.role}">
+      <rect x="${p.x}" y="${p.y}" width="${boxW}" height="${boxH}" rx="10" fill="${fill}" stroke="${bord}" stroke-width="${bw}"/>
+      <text x="${p.x+9}" y="${p.y+16}" text-anchor="start" fill="#d9f2a6" style="font:600 11px var(--mono,monospace)">${n.num}</text>
+      <circle cx="${p.x+boxW-11}" cy="${p.y+13}" r="3.5" fill="${dotc}"/>
+      <text x="${cx}" y="${p.y+boxH/2-1}" fill="#fff" style="font:700 ${narrow?13:15}px 'Inter Tight',Inter,sans-serif">${n.short}</text>
+      <text x="${cx}" y="${p.y+boxH/2+15}" fill="#a9cbc3" style="font:400 ${narrow?10:11.5}px Inter,sans-serif">${n.role}</text>
+    </g>`;
+  }
+  $("map").innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Flow map of the market weather">${out}</svg>`;
+}
+
+/* ---------- Reference detail (unchanged) ---------- */
+function tickHTML(a,add){return a.map(([t,note])=>`<span class="tk${add?' add':''}">${t}${note?`<span class="nt">${note}</span>`:''}</span>`).join('');}
+function renderDetail(){
+  const n=NODES[selected],d=$("detail");
+  d.style.setProperty('--c',n.speed==='fast'?'#d9f2a6':'#a9cbc3');
+  d.innerHTML=`<div class="dhead"><span class="dnum">${n.num}</span><h2>${n.title}</h2>
+    <span class="chips"><span class="chip">${n.speed==='fast'?'Fast · Mood':n.speed==='slow'?'Slow · Regime':'Mixed'}</span><span class="chip">${n.role}</span></span></div>
+    <p class="dq">${n.q}</p>
+    <div class="block"><div class="k">What it is</div><p>${n.is}</p></div>
+    <div class="block"><div class="k">What it does</div><p>${n.does}</p></div>
+    <div class="block"><div class="k">When it moves</div><div class="moves">
+      <div class="move up"><span class="ar">↑</span><span><b>${n.up[0]}</b> → ${n.up[1]}</span></div>
+      <div class="move down"><span class="ar">↓</span><span><b>${n.down[0]}</b> → ${n.down[1]}</span></div></div></div>
+    <div class="block"><div class="k">Watch on your board</div><div class="tickers">${tickHTML(n.watch,false)}${tickHTML(n.adds,true)}</div></div>
+    <div class="block"><div class="k">How it connects</div><div class="connect">${n.connect}</div></div>`;
+}
+function select(k){ selected=k; buildMap(); renderDetail(); snap(); }
+
+/* ---------- Practice mode (separate; reference is not touched) ---------- */
+const PLACE=[
+  ['ZQ','money'],['10Y','money'],['30Y / ZB','money'],['DFII10','money'],['2Y / T10Y2Y','money'],['T10YIE','infl'],
+  ['Copper','growth'],['Crude (CL)','growth'],['Gold','infl'],
+  ['HYG','credit'],['HY OAS','credit'],['LQD','credit'],
+  ['DXY','dollar'],['AUD/JPY','dollar'],['JPY / CHF','dollar'],['GBP','dollar'],
+  ['VIX','risk'],['Bitcoin','risk'],['ES / NQ','risk'],['MOVE','risk'],
+];
+const ROLES=[
+  ["Tap the <b>source</b> — what sets the price of money.",'money'],
+  ["Tap <b>the tripwire</b> — the early warning for stress.",'credit'],
+  ["Tap <b>the tide</b> — global money flow.",'dollar'],
+  ["Tap <b>the mood</b> — the market's emotional readout.",'risk'],
+  ["Tap the <b>real-economy</b> pulse.",'growth'],
+  ["Tap where <b>debasement and fear</b> show up.",'infl'],
+  ["Tap the one <b>fast</b> section — it reacts right now.",'risk'],
+];
+const READ=[
+  {p:"Imagine credit spreads blow out while stocks are still near their highs. What is this?",
+   o:["The mood confirming the plumbing","A divergence — a warning that a repricing is coming","Nothing — it was already priced"],c:1,
+   e:"Stocks (the mood) running ahead while credit (the plumbing) cracks is the classic divergence — risk being repriced under the surface."},
+  {p:"Imagine the real yield falls and credit spreads narrow at the same time. What's the read?",
+   o:["Risk-on / easing — both point the same way","A growth scare / flight to safety"],c:0,
+   e:"Falling real yield + narrowing spreads both lean risk-on — the good kind of easing."},
+  {p:"Imagine the real yield falls but credit spreads widen. What's the read?",
+   o:["Risk-on / easing","A growth scare — flight to safety"],c:1,
+   e:"Falling yields with widening spreads is money fleeing to safety — the bad kind of falling yield. Spreads are the tiebreaker."},
+  {p:"Imagine the Fed hikes exactly as the market already expected. What moves?",
+   o:["A big risk-off selloff","Little — it was already priced","A rally, because hikes are good"],c:1,
+   e:"A priced event barely moves things. Only the surprise versus expectations moves the market."},
+  {p:"Imagine copper is rising and the dollar is falling together. What does that lean?",
+   o:["Risk-on, global growth picking up","Risk-off, flight to safety"],c:0,
+   e:"Strong copper (growth) plus a weak dollar (liquidity spilling out) both lean risk-on."},
+  {p:"Which single section is the 'source' the rest mostly react to?",
+   o:["Risk appetite","Price of money & the Fed","The dollar"],c:1,
+   e:"The price of money is upstream — credit, the dollar and the mood are largely its downstream effects."},
+  {p:"Imagine the 30-year sells off hard while short yields barely move. Where's the worry?",
+   o:["Long-run inflation / fiscal supply","The Fed's next meeting"],c:0,
+   e:"The long end carries long-run inflation and fiscal-supply fear; the short end is the Fed's end of the curve."},
+];
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function newQ(){
+  P.answered=false;P.pick=null;
+  if(P.type==='place'){const [t,sec]=pick(PLACE);P.q={kind:'tap',correct:[sec],prompt:`Where does <b>${t}</b> live? Tap its section.`,explain:`${t} → <b>${NODES[sec].title}</b> (${NODES[sec].role}).`};}
+  else if(P.type==='roles'){const [pr,sec]=pick(ROLES);P.q={kind:'tap',correct:[sec],prompt:pr,explain:`That's <b>${NODES[sec].short}</b> — ${NODES[sec].role}.`};}
+  else if(P.type==='trace'){const src=pick(['money','growth','infl','credit','dollar']);const tg=EDGES.filter(e=>e[0]===src).map(e=>e[1]);P.q={kind:'tap',src,correct:tg,prompt:`<b>${NODES[src].short}</b> (${NODES[src].role}) — tap a section it flows into.`,explain:`${NODES[src].short} flows into: ${tg.map(k=>NODES[k].short).join(', ')}.`};}
+  else {const s=pick(READ);P.q={kind:'choice',options:s.o,ci:s.c,prompt:s.p,explain:s.e};}
+}
+function answerTap(k){
+  if(!P.q||P.q.kind!=='tap'||P.answered)return;
+  P.pick=k;P.answered=true;P.total++;if(P.q.correct.includes(k))P.right++;
+  buildMap();renderPractice();snap();
+}
+function answerChoice(i){
+  if(!P.q||P.q.kind!=='choice'||P.answered)return;
+  P.pick=i;P.answered=true;P.total++;if(i===P.q.ci)P.right++;
+  renderPractice();snap();
+}
+function renderPractice(){
+  const q=P.q,types=[['place','Where it lives'],['trace','Trace the flow'],['read','Read the move'],['roles','Roles']];
+  let h=`<div class="pbar">${types.map(([k,l])=>`<button class="pchip" data-pt="${k}" aria-pressed="${P.type===k}">${l}</button>`).join('')}<span class="pscore">✓ ${P.right} / ${P.total}</span><button class="preset" id="preset" title="Reset score" aria-label="Reset score">&#8635;</button></div>`;
+  h+=`<div class="pprompt">${q.prompt}</div>`;
+  if(q.kind==='choice'){
+    h+=`<div class="popts">${q.options.map((o,i)=>{let c='popt';if(P.answered){if(i===q.ci)c+=' correct';else if(i===P.pick)c+=' wrong';}return`<button class="${c}" data-opt="${i}" ${P.answered?'disabled':''}>${o}</button>`;}).join('')}</div>`;
+  } else if(!P.answered){
+    h+=`<div class="phint">Tap a node in the map above to answer.</div>`;
+  }
+  if(P.answered){
+    const ok=q.kind==='choice'?P.pick===q.ci:q.correct.includes(P.pick);
+    h+=`<div class="pfb ${ok?'':'no'}"><b>${ok?'Right.':'Not quite.'}</b> ${q.explain}</div><button class="pnext" id="pnext">Next &rarr;</button>`;
+  }
+  $("practice").innerHTML=h;
+}
+function setMode(m){
+  mode=m;
+  $("segRef").setAttribute('aria-pressed',m==='ref');
+  $("segPr").setAttribute('aria-pressed',m==='practice');
+  $("detail").hidden=m!=='ref';
+  $("practice").hidden=m!=='practice';
+  $("mapkey").textContent = m==='practice'
+    ? 'Practice mode — answer by tapping a node, or pick an option below.'
+    : 'Thicker pipe = stronger link · a pulse travels the way the pressure moves · tap a node to focus it.';
+  if(m==='practice'){ if(!P.q)newQ(); renderPractice(); } else { renderDetail(); }
+  buildMap(); snap();
+}
+
+/* ---------- events ---------- */
+$("map").addEventListener('click',e=>{const g=e.target.closest('.nd');if(!g)return;mode==='practice'?answerTap(g.dataset.k):select(g.dataset.k);});
+$("map").addEventListener('keydown',e=>{const g=e.target.closest('.nd');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();mode==='practice'?answerTap(g.dataset.k):select(g.dataset.k);}});
+$("segRef").addEventListener('click',()=>setMode('ref'));
+$("segPr").addEventListener('click',()=>setMode('practice'));
+$("practice").addEventListener('click',e=>{
+  const chip=e.target.closest('.pchip'),opt=e.target.closest('.popt'),nx=e.target.closest('#pnext'),rs=e.target.closest('#preset');
+  if(rs){P.right=0;P.total=0;renderPractice();snap();}
+  else if(chip){P.type=chip.dataset.pt;newQ();buildMap();renderPractice();snap();}
+  else if(opt&&!opt.disabled){answerChoice(+opt.dataset.opt);}
+  else if(nx){newQ();buildMap();renderPractice();snap();}
+});
+let lw=0; new ResizeObserver(()=>{const w=$("map").clientWidth;if(w&&w!==lw){lw=w;buildMap();}}).observe($("map"));
+
+function snap(){try{window.claude?.hot?.snapshot?.(()=>({sel:selected,mode,pt:P.type,r:P.right,t:P.total}));}catch(e){}}
+const boot=d=>{
+  if(d){ if(d.sel&&NODES[d.sel])selected=d.sel; if(d.pt)P.type=d.pt; if(typeof d.r==='number')P.right=d.r; if(typeof d.t==='number')P.total=d.t; }
+  buildMap(); renderDetail();
+  if(d&&d.mode==='practice') setMode('practice');
+};
+if(window.claude?.hot?.ready){window.claude.hot.ready(boot);} else {boot({});}
+</script>
+<script>if('serviceWorker'in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
+</body>
+</html>
